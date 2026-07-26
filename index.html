@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overwatch — Remote Device Control</title>
+<meta name="description" content="Monitor, control and alert on every device in your fleet from one console — anywhere.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void:#0b0f14;
+    --bg-panel:#111820;
+    --bg-panel-raised:#151d27;
+    --line:#22303c;
+    --line-soft:#1a2530;
+    --text-primary:#e8edf2;
+    --text-muted:#7c8a99;
+    --text-dim:#4d5c6b;
+    --amber:#ffb454;
+    --amber-dim:#8a6430;
+    --signal-on:#3ddc97;
+    --signal-off:#ff5c5c;
+    --signal-idle:#4d5c6b;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+  }
+
+  body{
+    background:var(--bg-void);
+    color:var(--text-primary);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255,180,84,0.08), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 10%, rgba(61,220,151,0.05), transparent 55%);
+  }
+
+  a{color:inherit;}
+  ::selection{background:var(--amber); color:#0b0f14;}
+  :focus-visible{outline:2px solid var(--amber); outline-offset:3px;}
+
+  .wrap{max-width:1180px; margin:0 auto; padding:0 32px;}
+  @media (max-width:640px){.wrap{padding:0 20px;}}
+
+  /* ---------- NAV ---------- */
+  header{
+    position:sticky; top:0; z-index:50;
+    background:rgba(11,15,20,0.82);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:68px;}
+  .brand{display:flex; align-items:center; gap:10px; font-family:var(--font-display); font-weight:700; font-size:1.15rem; letter-spacing:0.01em;}
+  .brand .dot{width:9px; height:9px; border-radius:50%; background:var(--signal-on); box-shadow:0 0 0 3px rgba(61,220,151,0.15); animation:pulse-dot 2.6s ease-in-out infinite;}
+  @keyframes pulse-dot{0%,100%{opacity:1;}50%{opacity:0.4;}}
+  .nav-links{display:flex; gap:32px; font-size:0.92rem; color:var(--text-muted);}
+  .nav-links a{text-decoration:none; transition:color 0.15s;}
+  .nav-links a:hover{color:var(--text-primary);}
+  .nav-cta{
+    font-family:var(--font-mono); font-size:0.82rem; font-weight:500;
+    background:var(--amber); color:#1a1206; padding:9px 18px; border-radius:3px;
+    text-decoration:none; letter-spacing:0.02em;
+    transition:filter 0.15s, transform 0.15s;
+  }
+  .nav-cta:hover{filter:brightness(1.1); transform:translateY(-1px);}
+  @media (max-width:780px){.nav-links{display:none;}}
+
+  /* ---------- HERO ---------- */
+  .hero{padding:88px 0 64px; position:relative;}
+  .eyebrow{
+    font-family:var(--font-mono); font-size:0.78rem; color:var(--amber);
+    text-transform:uppercase; letter-spacing:0.14em; margin-bottom:20px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{content:''; width:22px; height:1px; background:var(--amber-dim);}
+  h1{
+    font-family:var(--font-display); font-weight:700;
+    font-size:clamp(2.2rem, 5.2vw, 4rem);
+    line-height:1.04; letter-spacing:-0.02em; max-width:800px;
+  }
+  h1 .accent{color:var(--amber);}
+  .lede{
+    margin-top:24px; font-size:1.12rem; color:var(--text-muted); max-width:540px; line-height:1.65;
+  }
+  .hero-actions{display:flex; gap:14px; margin-top:36px; flex-wrap:wrap;}
+  .btn-primary{
+    font-family:var(--font-mono); font-size:0.88rem; font-weight:500;
+    background:var(--amber); color:#1a1206; padding:14px 26px; border-radius:3px;
+    text-decoration:none; border:none; cursor:pointer; letter-spacing:0.01em;
+    transition:filter 0.15s, transform 0.15s;
+  }
+  .btn-primary:hover{filter:brightness(1.1); transform:translateY(-1px);}
+  .btn-ghost{
+    font-family:var(--font-mono); font-size:0.88rem; font-weight:500;
+    background:transparent; color:var(--text-primary); padding:14px 26px; border-radius:3px;
+    border:1px solid var(--line); text-decoration:none; cursor:pointer;
+    transition:border-color 0.15s, background 0.15s;
+  }
+  .btn-ghost:hover{border-color:var(--text-muted); background:var(--bg-panel);}
+
+  /* ---------- SIGNATURE: OPS WALL ---------- */
+  .ops-wall{
+    margin-top:64px;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .ops-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 20px; border-bottom:1px solid var(--line-soft);
+    font-family:var(--font-mono); font-size:0.76rem; color:var(--text-dim);
+  }
+  .ops-header .stats{display:flex; gap:22px; flex-wrap:wrap;}
+  .ops-header .stats span b{color:var(--text-primary); font-weight:500;}
+  .ops-header .stat-on b{color:var(--signal-on);}
+  .ops-header .stat-off b{color:var(--signal-off);}
+
+  .ops-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(120px, 1fr));
+    gap:1px;
+    background:var(--line-soft);
+  }
+  .node{
+    background:var(--bg-panel);
+    padding:14px 14px 12px;
+    display:flex; flex-direction:column; gap:8px;
+    min-height:88px;
+  }
+  .node-top{display:flex; align-items:center; justify-content:space-between;}
+  .node-id{font-family:var(--font-mono); font-size:0.72rem; color:var(--text-dim);}
+  .node-blip{width:7px; height:7px; border-radius:50%; flex-shrink:0;}
+  .node-blip.on{background:var(--signal-on); box-shadow:0 0 8px rgba(61,220,151,0.7); animation:blip 2.4s ease-in-out infinite;}
+  .node-blip.off{background:var(--signal-off);}
+  .node-blip.idle{background:var(--signal-idle); animation:blip 3.6s ease-in-out infinite;}
+  @keyframes blip{0%,100%{opacity:1;}50%{opacity:0.25;}}
+  .node-name{font-size:0.82rem; color:var(--text-primary); font-weight:500;}
+  .node-meta{font-family:var(--font-mono); font-size:0.7rem; color:var(--text-dim);}
+
+  /* ---------- SECTION SHARED ---------- */
+  section{padding:96px 0;}
+  .section-head{max-width:600px; margin-bottom:56px;}
+  .section-label{
+    font-family:var(--font-mono); font-size:0.78rem; color:var(--amber);
+    text-transform:uppercase; letter-spacing:0.14em; margin-bottom:14px;
+  }
+  h2{
+    font-family:var(--font-display); font-weight:600;
+    font-size:clamp(1.7rem, 3.2vw, 2.4rem); letter-spacing:-0.01em;
+  }
+  .section-sub{color:var(--text-muted); margin-top:14px; font-size:1.02rem; line-height:1.6;}
+
+  /* ---------- FEATURES ---------- */
+  .features{border-top:1px solid var(--line-soft);}
+  .feature-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:1px; background:var(--line-soft); border:1px solid var(--line-soft); border-radius:8px; overflow:hidden;}
+  @media (max-width:860px){.feature-grid{grid-template-columns:1fr;}}
+  .feature{background:var(--bg-panel); padding:32px 28px;}
+  .feature-mark{font-family:var(--font-mono); color:var(--amber); font-size:0.8rem; margin-bottom:18px;}
+  .feature h3{font-family:var(--font-display); font-weight:600; font-size:1.15rem; margin-bottom:10px;}
+  .feature p{color:var(--text-muted); font-size:0.94rem; line-height:1.6;}
+
+  /* ---------- FLOW (real sequence, numbered) ---------- */
+  .flow{border-top:1px solid var(--line-soft);}
+  .flow-list{display:flex; flex-direction:column; border-top:1px solid var(--line-soft);}
+  .flow-item{
+    display:grid; grid-template-columns:70px 1fr; gap:24px;
+    padding:30px 0; border-bottom:1px solid var(--line-soft);
+    align-items:baseline;
+  }
+  .flow-num{font-family:var(--font-mono); color:var(--text-dim); font-size:0.85rem;}
+  .flow-item h3{font-family:var(--font-display); font-weight:600; font-size:1.2rem; margin-bottom:8px;}
+  .flow-item p{color:var(--text-muted); font-size:0.96rem; max-width:560px;}
+
+  /* ---------- TERMINAL PANEL ---------- */
+  .terminal-section{border-top:1px solid var(--line-soft);}
+  .terminal{
+    background:#0d1218; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+  }
+  .terminal-bar{
+    display:flex; align-items:center; gap:8px; padding:12px 16px;
+    border-bottom:1px solid var(--line-soft); background:var(--bg-panel);
+  }
+  .terminal-bar span{width:10px; height:10px; border-radius:50%; background:var(--line);}
+  .terminal-bar .t-label{margin-left:8px; font-family:var(--font-mono); font-size:0.75rem; color:var(--text-dim);}
+  .terminal-body{padding:22px 20px; font-family:var(--font-mono); font-size:0.86rem; line-height:1.9; color:var(--text-muted); min-height:180px;}
+  .terminal-body .ok{color:var(--signal-on);}
+  .terminal-body .warn{color:var(--amber);}
+  .terminal-body .cursor{display:inline-block; width:7px; height:14px; background:var(--amber); vertical-align:middle; animation:blip 1s steps(2) infinite;}
+
+  /* ---------- CTA ---------- */
+  .cta-section{border-top:1px solid var(--line-soft);}
+  .cta-box{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:10px;
+    padding:56px 48px; text-align:center;
+  }
+  @media (max-width:640px){.cta-box{padding:40px 24px;}}
+  .cta-box h2{max-width:none;}
+  .cta-box .section-sub{margin-left:auto; margin-right:auto;}
+  .cta-actions{display:flex; justify-content:center; gap:14px; margin-top:32px; flex-wrap:wrap;}
+
+  /* ---------- FOOTER ---------- */
+  footer{border-top:1px solid var(--line-soft); padding:36px 0;}
+  .foot-row{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;}
+  .foot-row p{font-size:0.82rem; color:var(--text-dim); font-family:var(--font-mono);}
+  .foot-links{display:flex; gap:22px; font-size:0.82rem; color:var(--text-muted);}
+  .foot-links a{text-decoration:none;}
+  .foot-links a:hover{color:var(--text-primary);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="brand"><span class="dot"></span> OVERWATCH</div>
+    <nav class="nav-links">
+      <a href="#fleet">Fleet</a>
+      <a href="#how">How it works</a>
+      <a href="#console">Console</a>
+    </nav>
+    <a class="nav-cta" href="#cta">Start free</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="eyebrow">Remote device operations</div>
+      <h1>Every device you own, <span class="accent">answering to you</span> — from anywhere.</h1>
+      <p class="lede">Overwatch connects to routers, sensors, kiosks, cameras and edge boxes across every site you run, and puts one live console in your pocket. See a device drop, and you'll know before your customer does.</p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="#cta">Start free</a>
+        <a class="btn-ghost" href="#how">See how it works</a>
+      </div>
+
+      <div class="ops-wall" id="opsWall">
+        <div class="ops-header">
+          <span>SITE-OPS · ALL REGIONS</span>
+          <div class="stats">
+            <span class="stat-on">ONLINE <b id="statOn">—</b></span>
+            <span class="stat-off">OFFLINE <b id="statOff">—</b></span>
+            <span>AVG LATENCY <b id="statLatency">—</b></span>
+          </div>
+        </div>
+        <div class="ops-grid" id="opsGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="fleet">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="section-label">Built for the fleet, not the demo</div>
+        <h2>Three things a remote console has to get right</h2>
+        <p class="section-sub">Most tools show you a device. Overwatch shows you the fleet, the failure, and the fix — in that order.</p>
+      </div>
+      <div class="feature-grid">
+        <div class="feature">
+          <div class="feature-mark">LIVE STATE</div>
+          <h3>Status you can trust</h3>
+          <p>Heartbeats every 10 seconds, not a dashboard that refreshes when you happen to reload it. If a device goes quiet, Overwatch knows within one missed beat.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-mark">REMOTE CONTROL</div>
+          <h3>Act without a site visit</h3>
+          <p>Reboot, reconfigure, push a firmware update, or pull a diagnostic bundle from a device three states away — the same way you'd do it standing in front of it.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-mark">ALERTING</div>
+          <h3>Told before you're asked</h3>
+          <p>Thresholds you set once — temperature, disk, offline duration — route straight to SMS, Slack, or a webhook. No one should learn about downtime from a customer.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="flow" id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="section-label">How a device joins the fleet</div>
+        <h2>Four steps, in order, every time</h2>
+      </div>
+      <div class="flow-list">
+        <div class="flow-item">
+          <div class="flow-num">01</div>
+          <div>
+            <h3>Pair the device</h3>
+            <p>Drop a lightweight agent on the device or point it at Overwatch's ingest endpoint. Works on Linux boxes, routers with SSH, and anything that can hold an MQTT connection.</p>
+          </div>
+        </div>
+        <div class="flow-item">
+          <div class="flow-num">02</div>
+          <div>
+            <h3>Watch it report in</h3>
+            <p>The device appears on the ops wall within seconds, tagged by site and type, streaming health metrics on its own schedule.</p>
+          </div>
+        </div>
+        <div class="flow-item">
+          <div class="flow-num">03</div>
+          <div>
+            <h3>Set the thresholds</h3>
+            <p>Decide what "wrong" looks like for this device — offline for 60 seconds, disk over 90%, temperature past a limit — once, and it applies everywhere that device type exists.</p>
+          </div>
+        </div>
+        <div class="flow-item">
+          <div class="flow-num">04</div>
+          <div>
+            <h3>Control it from anywhere</h3>
+            <p>Issue a command from the console or the API. It reaches the device over its existing connection — no port forwarding, no VPN client on your laptop.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="terminal-section" id="console">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="section-label">The console</div>
+        <h2>One command line, every device</h2>
+        <p class="section-sub">A single session can reach a kiosk in Chennai and a sensor in Coimbatore. Overwatch routes the command; you just type it.</p>
+      </div>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span></span><span></span><span></span>
+          <span class="t-label">overwatch — remote session</span>
+        </div>
+        <div class="terminal-body" id="termBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-section" id="cta">
+    <div class="wrap">
+      <div class="cta-box">
+        <div class="section-label" style="justify-content:center; display:flex;">No credit card</div>
+        <h2>Bring your first device online in under five minutes.</h2>
+        <p class="section-sub">Free for up to 5 devices. No agent to compile, no firewall rules to file a ticket for.</p>
+        <div class="cta-actions">
+          <a class="btn-primary" href="#">Start free</a>
+          <a class="btn-ghost" href="#">Talk to sales</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-row">
+    <p>OVERWATCH · REMOTE DEVICE CONSOLE</p>
+    <div class="foot-links">
+      <a href="#fleet">Fleet</a>
+      <a href="#how">How it works</a>
+      <a href="#console">Console</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  // ---------- Ops wall: simulated live device grid ----------
+  var deviceNames = [
+    "edge-gw-01","cam-lobby-02","sensor-temp-14","router-br3","kiosk-pay-07",
+    "sensor-hum-09","edge-gw-04","cam-dock-11","router-br1","kiosk-pay-02",
+    "sensor-temp-03","edge-gw-08","cam-lot-05","sensor-co2-06","router-br5",
+    "kiosk-pay-09","sensor-temp-21","edge-gw-12","cam-lobby-01","router-br2"
+  ];
+
+  var grid = document.getElementById('opsGrid');
+  var nodes = [];
+
+  deviceNames.forEach(function(name, i){
+    var el = document.createElement('div');
+    el.className = 'node';
+    var state = Math.random() < 0.86 ? 'on' : (Math.random() < 0.5 ? 'off' : 'idle');
+    var latency = 8 + Math.floor(Math.random()*140);
+    el.innerHTML =
+      '<div class="node-top"><span class="node-id">#'+ (100+i) +'</span><span class="node-blip '+state+'"></span></div>' +
+      '<div class="node-name">'+ name +'</div>' +
+      '<div class="node-meta">'+ (state==='off' ? 'offline' : latency+'ms') +'</div>';
+    grid.appendChild(el);
+    nodes.push({el:el, state:state, blip:el.querySelector('.node-blip'), meta:el.querySelector('.node-meta')});
+  });
+
+  function renderStats(){
+    var on = nodes.filter(function(n){return n.state==='on' || n.state==='idle';}).length;
+    var off = nodes.length - on;
+    var avgLatency = 14 + Math.floor(Math.random()*30);
+    document.getElementById('statOn').textContent = on;
+    document.getElementById('statOff').textContent = off;
+    document.getElementById('statLatency').textContent = avgLatency + 'ms';
+  }
+  renderStats();
+
+  // occasionally flip a random device state to simulate live activity
+  function tick(){
+    var idx = Math.floor(Math.random()*nodes.length);
+    var n = nodes[idx];
+    var roll = Math.random();
+    var newState = roll < 0.82 ? 'on' : (roll < 0.93 ? 'idle' : 'off');
+    n.state = newState;
+    n.blip.className = 'node-blip ' + newState;
+    n.meta.textContent = newState === 'off' ? 'offline' : (8 + Math.floor(Math.random()*140)) + 'ms';
+    renderStats();
+  }
+  setInterval(tick, 1400);
+
+  // ---------- Terminal typing simulation ----------
+  var lines = [
+    {text:"$ overwatch connect --site chennai-dc-1", cls:""},
+    {text:"  → resolving 42 devices...", cls:""},
+    {text:"  ✓ session established", cls:"ok"},
+    {text:"", cls:""},
+    {text:"$ overwatch status kiosk-pay-07", cls:""},
+    {text:"  device   kiosk-pay-07", cls:""},
+    {text:"  state    online · uptime 14d 6h", cls:"ok"},
+    {text:"  disk     41% used", cls:""},
+    {text:"  temp     38°C", cls:""},
+    {text:"", cls:""},
+    {text:"$ overwatch restart sensor-temp-14", cls:""},
+    {text:"  → sending restart signal...", cls:"warn"},
+    {text:"  ✓ sensor-temp-14 back online in 6.2s", cls:"ok"}
+  ];
+
+  var body = document.getElementById('termBody');
+  var lineIdx = 0, charIdx = 0;
+  var current = null;
+
+  function typeStep(){
+    if(lineIdx >= lines.length){
+      // restart the loop after a pause
+      setTimeout(function(){
+        body.innerHTML = '';
+        lineIdx = 0; charIdx = 0; current = null;
+        typeStep();
+      }, 2600);
+      return;
+    }
+    if(current === null){
+      current = document.createElement('div');
+      if(lines[lineIdx].cls) current.className = lines[lineIdx].cls;
+      body.appendChild(current);
+      charIdx = 0;
+    }
+    var full = lines[lineIdx].text;
+    if(charIdx <= full.length){
+      current.textContent = full.slice(0, charIdx);
+      charIdx++;
+      setTimeout(typeStep, full.length === 0 ? 120 : 16 + Math.random()*22);
+    } else {
+      lineIdx++;
+      current = null;
+      setTimeout(typeStep, 90);
+    }
+  }
+  typeStep();
+})();
+</script>
+
+</body>
+</html>
